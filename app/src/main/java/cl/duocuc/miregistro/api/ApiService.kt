@@ -21,7 +21,8 @@ data class LoginResponse(
     val nombre: String,
     val correo: String,
     val rolId: Int,
-    val ciudad: String
+    val ciudad: String,
+    val avatarBase64: String? = null
 )
 
 data class RegistroRequest(
@@ -49,7 +50,8 @@ data class ActualizarUsuarioRequest(
     val nombre: String,
     val correo: String,
     val ciudad: String,
-    val rolId: Int? = null
+    val rolId: Int? = null,
+    val avatarBase64: String? = null
 )
 
 data class UsuarioDto(
@@ -59,7 +61,8 @@ data class UsuarioDto(
     val rut: String,
     val ciudad: String,
     val rolId: Int,
-    val activo: Boolean
+    val activo: Boolean,
+    val avatarBase64: String? = null
 )
 
 data class CiudadDto(

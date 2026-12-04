@@ -159,7 +159,7 @@ fun RegistroScreen(
                 value = ciudad,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Ciudad (desde Base de Datos)") },
+                label = { Text("Ciudad") },
                 leadingIcon = { Icon(Icons.Default.LocationCity, contentDescription = null) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ciudadExpandida) },
                 isError = errorCiudad != null,

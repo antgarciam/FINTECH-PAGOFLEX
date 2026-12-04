@@ -79,4 +79,19 @@ object ConvertidorImagen {
             true    // true = suavizado (filtro bilineal)
         )
     }
+
+    fun aBase64(bitmap: Bitmap): String {
+        val bytes = aBytes(bitmap)
+        return android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP)
+    }
+
+    fun desdeBase64(base64: String?): ByteArray? {
+        if (base64.isNullOrBlank()) return null
+        return try {
+            android.util.Base64.decode(base64, android.util.Base64.DEFAULT)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
 }

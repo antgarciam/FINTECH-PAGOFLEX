@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -26,6 +28,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,16 +74,30 @@ fun ReportesScreen(
     if (usuarioActual?.rolId == 2L) {
         ReportesAgenteView(viewModel = viewModel, onVolver = onVolver, onAtenderReporte = onAtenderReporte)
     } else {
-        ReportesUsuarioView(onVolver = onVolver, onEnviarReporte = onEnviarReporte)
+        ReportesUsuarioView(viewModel = viewModel, onVolver = onVolver, onEnviarReporte = onEnviarReporte)
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReportesUsuarioView(
+    viewModel: UsuariosViewModel,
     onVolver: () -> Unit,
     onEnviarReporte: (motivo: String, detalle: String) -> Unit
 ) {
+    val usuarioActual by viewModel.usuarioActual.collectAsStateWithLifecycle()
+    val todosLosReportes by viewModel.reportes.collectAsStateWithLifecycle()
+
+    val misReportes = remember(todosLosReportes, usuarioActual) {
+        val correo = usuarioActual?.correo?.trim().orEmpty()
+        if (correo.isBlank()) emptyList()
+        else todosLosReportes.filter { it.clienteCorreo.orEmpty().equals(correo, ignoreCase = true) }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarReportes()
+    }
+
     val opcionesMotivo = listOf(
         "Error en el cobro",
         "Pago no reflejado",
@@ -122,8 +139,9 @@ private fun ReportesUsuarioView(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(MaterialTheme.colorScheme.background)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
                 text = "Generar constancia de error / reclamo",
@@ -179,11 +197,9 @@ private fun ReportesUsuarioView(
                 isError = errorDetalle,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(140.dp),
-                maxLines = 5
+                    .height(120.dp),
+                maxLines = 4
             )
-
-            Spacer(modifier = Modifier.weight(1f))
 
             Button(
                 onClick = {
@@ -201,6 +217,100 @@ private fun ReportesUsuarioView(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Enviar reporte de incidencia")
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            HorizontalDivider()
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "Mis reportes y respuestas de soporte (${misReportes.size})",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+
+            if (misReportes.isEmpty()) {
+                Text(
+                    text = "Aún no has enviado reportes de incidencia.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                misReportes.forEach { reporte ->
+                    val respuesta = reporte.respuestaAgente.orEmpty()
+                    val detalle = reporte.detalle.orEmpty()
+                    val fecha = reporte.fechaHora.orEmpty()
+                    val motivo = reporte.motivo.orEmpty().ifBlank { "Incidencia" }
+                    val estado = reporte.estado.orEmpty().ifBlank { "Abierto" }
+                    val tieneRespuesta = respuesta.isNotBlank()
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        border = if (tieneRespuesta) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = motivo,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = estado,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            if (detalle.isNotBlank()) {
+                                Text(
+                                    text = "Tu consulta: $detalle",
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            }
+
+                            if (fecha.isNotBlank()) {
+                                Text(
+                                    text = "Fecha: $fecha",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                            if (tieneRespuesta) {
+                                Text(
+                                    text = "Respuesta de Soporte:",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = respuesta,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                            } else {
+                                Text(
+                                    text = "Sin respuesta del agente aún.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -248,7 +358,7 @@ private fun ReportesAgenteView(
 
     val reportesFiltrados = reportes.filter { reporte ->
         if (filtroEstado == "Todos") true
-        else reporte.estado.equals(filtroEstado, ignoreCase = true)
+        else reporte.estado.orEmpty().equals(filtroEstado, ignoreCase = true)
     }
 
     Scaffold(
@@ -277,7 +387,6 @@ private fun ReportesAgenteView(
                 .padding(innerPadding)
                 .padding(16.dp)
         ) {
-            // Botón de Agente para emitir la notificación
             OutlinedButton(
                 onClick = { enviarPromocionGlobal() },
                 modifier = Modifier.fillMaxWidth(),
@@ -290,7 +399,6 @@ private fun ReportesAgenteView(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Filtros rápidos por estado
             Text("Filtrar por estado:", style = MaterialTheme.typography.labelMedium)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -318,7 +426,9 @@ private fun ReportesAgenteView(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(reportesFiltrados) { reporte ->
-                        val esUrgente = reporte.estado.contains("revisión", ignoreCase = true) || reporte.estado.contains("Abierto", ignoreCase = true)
+                        val estadoActual = reporte.estado.orEmpty().ifBlank { "Abierto" }
+                        val esUrgente = estadoActual.contains("revisión", ignoreCase = true) ||
+                                estadoActual.contains("Abierto", ignoreCase = true)
 
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -340,18 +450,18 @@ private fun ReportesAgenteView(
                                 }
 
                                 Text(
-                                    text = "Cliente: ${reporte.clienteNombre} (${reporte.clienteCorreo})",
+                                    text = "Cliente: ${reporte.clienteNombre.orEmpty()} (${reporte.clienteCorreo.orEmpty()})",
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    text = "Motivo: ${reporte.motivo}",
+                                    text = "Motivo: ${reporte.motivo.orEmpty()}",
                                     color = MaterialTheme.colorScheme.primary,
                                     fontWeight = FontWeight.SemiBold
                                 )
-                                Text(text = "Detalle: ${reporte.detalle}")
+                                Text(text = "Detalle: ${reporte.detalle.orEmpty()}")
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "Estado: ${reporte.estado} | Fecha: ${reporte.fechaHora}",
+                                    text = "Estado: $estadoActual | Fecha: ${reporte.fechaHora.orEmpty()}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

@@ -6,6 +6,15 @@ import androidx.core.content.edit
 class SesionPreferencias(context: Context) {
     private val prefs = context.getSharedPreferences("sesion_pagoflex", Context.MODE_PRIVATE)
 
+    fun guardarAvatarBase64(base64: String?) {
+        prefs.edit().putString("avatar_base64", base64 ?: "").apply()
+    }
+
+    fun leerAvatarBase64(): String? {
+        val valor = prefs.getString("avatar_base64", "") ?: ""
+        return valor.ifBlank { null }
+    }
+
     fun guardarSesion(
         token: String,
         id: Long,

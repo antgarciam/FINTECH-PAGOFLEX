@@ -124,6 +124,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         val id = sesion.leerUsuarioId()
         val rol = sesion.leerRolId()
         if (id > 0L && rol > 0) {
+            val avatarGuardado = sesion.leerAvatarBase64()?.let { ConvertidorImagen.desdeBase64(it) }
             _usuarioActual.value = Usuario(
                 id = id,
                 nombre = sesion.leerNombre(),
@@ -131,7 +132,8 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
                 ciudad = sesion.leerCiudad(),
                 rolId = rol.toLong(),
                 rolNombre = nombreDeRol(rol),
-                rut = sesion.leerRut()
+                rut = sesion.leerRut(),
+                avatar = avatarGuardado
             )
             cargarDatosSegunRol(id, rol)
         }
@@ -236,6 +238,9 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
             _isLoading.value = true
             userRepo.login(rutNormalizado, contrasena)
                 .onSuccess { resp ->
+                    sesion.guardarAvatarBase64(resp.avatarBase64)
+                    val avatarBytes = resp.avatarBase64?.let { ConvertidorImagen.desdeBase64(it) }
+
                     _usuarioActual.value = Usuario(
                         id = resp.id,
                         nombre = resp.nombre,
@@ -243,7 +248,8 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
                         ciudad = resp.ciudad,
                         rolId = resp.rolId.toLong(),
                         rolNombre = nombreDeRol(resp.rolId),
-                        rut = rutNormalizado
+                        rut = rutNormalizado,
+                        avatar = avatarBytes
                     )
                     cargarDatosSegunRol(resp.id, resp.rolId)
                     _loginExitoso.value = true
@@ -266,6 +272,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
             else -> {
                 cargarCuotasUsuario(usuarioId)
                 cargarNotificaciones(usuarioId)
+                cargarReportes()
             }
         }
     }
@@ -468,8 +475,30 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun actualizarAvatarLocal(bitmap: Bitmap) {
+        val actual = _usuarioActual.value ?: return
         val bytes = ConvertidorImagen.aBytes(bitmap)
-        _usuarioActual.value = _usuarioActual.value?.copy(avatar = bytes)
+        val base64 = ConvertidorImagen.aBase64(bitmap)
+
+        _usuarioActual.value = actual.copy(avatar = bytes)
+        sesion.guardarAvatarBase64(base64)
+
+        viewModelScope.launch {
+            userRepo.actualizarUsuario(
+                id = actual.id,
+                nombre = actual.nombre,
+                correo = actual.correo,
+                ciudad = actual.ciudad,
+                rolId = actual.rolId.toInt(),
+                avatarBase64 = base64
+            ).onSuccess { dto ->
+                if (!dto.avatarBase64.isNullOrBlank()) {
+                    sesion.guardarAvatarBase64(dto.avatarBase64)
+                }
+                _mensajeExito.value = "Foto de perfil guardada."
+            }.onFailure {
+                _errorGeneral.value = "Foto guardada localmente, pero falló al subir al servidor: ${it.message}"
+            }
+        }
     }
 
     fun actualizarAvatarDesdeUri(uri: Uri) {
@@ -673,6 +702,8 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
             _isLoading.value = false
         }
     }
+
+
 
     fun cargarReportes() {
         viewModelScope.launch {

@@ -161,12 +161,13 @@ class UsuarioRepository(
         nombre: String,
         correo: String,
         ciudad: String,
-        rolId: Int? = null
+        rolId: Int? = null,
+        avatarBase64: String? = null // <-- Agregar
     ): Result<UsuarioDto> {
         return try {
             val response = usuariosApi.actualizarUsuario(
                 id,
-                ActualizarUsuarioRequest(nombre, correo, ciudad, rolId)
+                ActualizarUsuarioRequest(nombre, correo, ciudad, rolId, avatarBase64)
             )
             if (response.isSuccessful && response.body() != null) {
                 if (id == sesion.leerUsuarioId()) {
