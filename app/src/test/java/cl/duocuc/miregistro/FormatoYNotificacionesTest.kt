@@ -1,43 +1,83 @@
-package com.example.pagoflex
+package cl.duocuc.miregistro
 
+import android.app.Application
+import cl.duocuc.miregistro.viewmodel.UsuariosViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FormatoYNotificacionesTest {
 
-    data class NotificacionItem(val id: Long, val usuarioId: Long, val mensaje: String, val leida: Boolean)
+    private lateinit var viewModel: UsuariosViewModel
 
-    @Test
-    fun formatearMonedaClp_formateaMilesConPuntoYSignoPeso() {
-        assertEquals("$45.000", formatearClp(45000))
-        assertEquals("$1.250.000", formatearClp(1250000))
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        viewModel = UsuariosViewModel(Application())
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
     }
 
     @Test
-    fun filtrarNotificacionesPorUsuario_devuelveSoloLasDelUsuarioActivo() {
-        val lista = listOf(
-            NotificacionItem(1L, 10L, "Pago recibido", true),
-            NotificacionItem(2L, 10L, "Cuota próxima a vencer", false),
-            NotificacionItem(3L, 20L, "Bienvenido a PagoFlex", false)
-        )
-        val delUsuario10 = lista.filter { it.usuarioId == 10L }
-        assertEquals(2, delUsuario10.size)
-        assertTrue(delUsuario10.all { it.usuarioId == 10L })
+    fun normalizarRut_limpiaPuntosEspaciosYFormateaDigitoVerificador() {
+        assertEquals("19876543-2", viewModel.normalizarRut("  19.876.543-2  "))
+        assertEquals("15678432-K", viewModel.normalizarRut("15.678.432-k"))
+        assertEquals("8765432-1", viewModel.normalizarRut("87654321"))
     }
 
     @Test
-    fun contarNotificacionesNoLeidas_retornaCantidadExacta() {
-        val lista = listOf(
-            NotificacionItem(1L, 10L, "Pago recibido", true),
-            NotificacionItem(2L, 10L, "Cuota próxima a vencer", false),
-            NotificacionItem(3L, 10L, "Reporte actualizado", false)
-        )
-        val noLeidas = lista.count { !it.leida }
-        assertEquals(2, noLeidas)
+    fun preguntasSeguridad_contieneOpcionesPredefinidasNoVacias() {
+        val preguntas = viewModel.preguntasSeguridad
+
+        assertEquals(4, preguntas.size)
+        assertTrue(preguntas.all { it.isNotBlank() && it.endsWith("?") })
     }
 
-    private fun formatearClp(monto: Int): String {
-        return "$" + String.format("%,d", monto).replace(',', '.')
+    @Test
+    fun limpiarMensajes_reiniciaTodosLosEstadosDeErrorYExito() {
+        viewModel.ejecutarLogin(rut = "12345678-9", contrasena = "")
+        assertNotNull(viewModel.errorRut.value)
+        assertNotNull(viewModel.errorPassword.value)
+
+        viewModel.limpiarMensajes()
+
+        assertNull(viewModel.errorRut.value)
+        assertNull(viewModel.errorPassword.value)
+        assertNull(viewModel.errorCorreo.value)
+        assertNull(viewModel.errorNombre.value)
+        assertNull(viewModel.errorGeneral.value)
+        assertNull(viewModel.mensajeExito.value)
+    }
+
+    @Test
+    fun notificaciones_iniciaVaciaYNoLanzaExcepcionConUsuarioSinSesion() {
+        assertTrue(viewModel.notificaciones.value.isEmpty())
+
+        viewModel.cargarNotificaciones(0L)
+
+        assertTrue(viewModel.notificaciones.value.isEmpty())
+    }
+
+    @Test
+    fun resetFlagsAuth_reiniciaBanderasDeRegistroYRecuperacion() {
+        viewModel.resetFlagsAuth()
+
+        assertFalse(viewModel.registroExitoso.value)
+        assertFalse(viewModel.recuperacionExitosa.value)
+        assertNull(viewModel.mensajeExito.value)
     }
 }

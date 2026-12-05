@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -50,6 +51,7 @@ fun UsuariosScreen(
     ciudades: List<CiudadDto>,
     onGuardar: (UsuarioDto, String, String, String, Int) -> Unit,
     onDesactivar: (Long) -> Unit,
+    onHabilitar: (Long) -> Unit,
     onVolver: () -> Unit
 ) {
     if (usuario == null) {
@@ -94,12 +96,22 @@ fun UsuariosScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { confirmarDesactivar = true }) {
-                        Icon(
-                            Icons.Default.Block,
-                            contentDescription = "Desactivar",
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
+                    if (usuario.activo) {
+                        IconButton(onClick = { confirmarDesactivar = true }) {
+                            Icon(
+                                Icons.Default.Block,
+                                contentDescription = "Desactivar",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
+                    } else {
+                        IconButton(onClick = { onHabilitar(usuario.id) }) {
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = "Habilitar",
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -119,10 +131,10 @@ fun UsuariosScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "RUT: ${usuario.rut}",
+                text = "RUT: ${usuario.rut} · ${if (usuario.activo) "Activo" else "Deshabilitado"}",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = if (usuario.activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
             )
 
             OutlinedTextField(
@@ -213,14 +225,26 @@ fun UsuariosScreen(
                 Text("Guardar Cambios", fontWeight = FontWeight.Bold)
             }
 
-            Button(
-                onClick = { confirmarDesactivar = true },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
-            ) {
-                Text("Desactivar Cuenta (Sin borrado físico)", fontWeight = FontWeight.Bold)
+            if (usuario.activo) {
+                Button(
+                    onClick = { confirmarDesactivar = true },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text("Desactivar Cuenta (Sin borrado físico)", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = { onHabilitar(usuario.id) },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Text("Habilitar Cuenta", fontWeight = FontWeight.Bold)
+                }
             }
         }
     }

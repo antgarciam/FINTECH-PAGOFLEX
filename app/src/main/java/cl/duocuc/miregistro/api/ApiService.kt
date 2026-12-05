@@ -134,8 +134,11 @@ interface UsuariosApiService {
         @Body request: ActualizarUsuarioRequest
     ): Response<UsuarioDto>
 
-    @DELETE("api/usuarios/{id}")
+    @PUT("api/usuarios/{id}/desactivar")
     suspend fun desactivarUsuario(@Path("id") id: Long): Response<Unit>
+
+    @PUT("api/usuarios/{id}/habilitar")
+    suspend fun habilitarUsuario(@Path("id") id: Long): Response<UsuarioDto>
 }
 
 interface PagosApiService {

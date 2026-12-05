@@ -674,6 +674,23 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun habilitarUsuarioAdmin(usuarioId: Long, onHabilitado: () -> Unit) {
+        limpiarMensajes()
+        viewModelScope.launch {
+            _isLoading.value = true
+            userRepo.habilitarUsuario(usuarioId)
+                .onSuccess {
+                    _mensajeExito.value = "Usuario habilitado nuevamente."
+                    cargarUsuariosSistema()
+                    onHabilitado()
+                }
+                .onFailure {
+                    _errorGeneral.value = it.message
+                }
+            _isLoading.value = false
+        }
+    }
+
     fun cargarReportes() {
         viewModelScope.launch {
             _isLoading.value = true

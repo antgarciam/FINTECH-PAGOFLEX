@@ -10,7 +10,6 @@ import cl.duocuc.miregistro.api.RecuperarRequest
 import cl.duocuc.miregistro.api.RegistroRequest
 import cl.duocuc.miregistro.api.UsuarioDto
 import cl.duocuc.miregistro.api.UsuariosApiService
-import org.json.JSONObject
 import retrofit2.Response
 
 class UsuarioRepository(
@@ -198,6 +197,19 @@ class UsuarioRepository(
             }
         } catch (e: Exception) {
             Result.failure(Exception("Error de conexión al desactivar el usuario."))
+        }
+    }
+
+    suspend fun habilitarUsuario(id: Long): Result<UsuarioDto> {
+        return try {
+            val response = usuariosApi.habilitarUsuario(id)
+            if (response.isSuccessful && response.body() != null) {
+                Result.success(response.body()!!)
+            } else {
+                Result.failure(Exception("No se pudo habilitar el usuario seleccionado."))
+            }
+        } catch (e: Exception) {
+            Result.failure(Exception("Error de conexión al habilitar el usuario."))
         }
     }
 }

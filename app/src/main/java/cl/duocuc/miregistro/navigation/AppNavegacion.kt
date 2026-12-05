@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -465,15 +464,15 @@ fun AppNavegacion() {
                                         Icon(
                                             Icons.Outlined.Person,
                                             contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = if (u.activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                         )
                                         Column(modifier = Modifier.padding(start = 12.dp)) {
                                             Text(u.nombre, fontWeight = FontWeight.Bold)
                                             Text("RUT: ${u.rut} · ${u.ciudad}", style = MaterialTheme.typography.bodySmall)
                                             Text(
-                                                text = "Rol: ${viewModel.nombreDeRol(u.rolId)}",
+                                                text = "Rol: ${viewModel.nombreDeRol(u.rolId)} · ${if (u.activo) "Activo" else "Deshabilitado"}",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.primary
+                                                color = if (u.activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                             )
                                         }
                                     }
@@ -497,6 +496,11 @@ fun AppNavegacion() {
                 },
                 onDesactivar = { id ->
                     viewModel.desactivarUsuarioAdmin(id) {
+                        navController.popBackStack()
+                    }
+                },
+                onHabilitar = { id ->
+                    viewModel.habilitarUsuarioAdmin(id) {
                         navController.popBackStack()
                     }
                 },
