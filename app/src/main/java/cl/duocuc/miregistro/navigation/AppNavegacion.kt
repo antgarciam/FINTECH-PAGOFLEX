@@ -320,8 +320,11 @@ fun AppNavegacion() {
 
         composable("home_ejecutivo") {
             val usuario by viewModel.usuarioActual.collectAsState()
+            val usuarios by viewModel.usuariosSistema.collectAsState()
+            val cuotasPorUsuario by viewModel.cuotasPorUsuario.collectAsState()
+
             LaunchedEffect(Unit) {
-                viewModel.cargarUsuariosSistema()
+                viewModel.cargarTodasLasCuotasClientes()
             }
             Scaffold(
                 topBar = {
@@ -352,6 +355,8 @@ fun AppNavegacion() {
                 ) {
                     PanelCobranzaScreen(
                         metricas = viewModel.calcularMetricasCobranza(),
+                        usuarios = usuarios,
+                        cuotasPorUsuario = cuotasPorUsuario,
                         onVolver = {
                             viewModel.limpiarMensajes()
                             navController.navigate("nuevo_compromiso")
@@ -464,15 +469,15 @@ fun AppNavegacion() {
                                         Icon(
                                             Icons.Outlined.Person,
                                             contentDescription = null,
-                                            tint = if (u.activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                            tint = MaterialTheme.colorScheme.primary
                                         )
                                         Column(modifier = Modifier.padding(start = 12.dp)) {
                                             Text(u.nombre, fontWeight = FontWeight.Bold)
                                             Text("RUT: ${u.rut} · ${u.ciudad}", style = MaterialTheme.typography.bodySmall)
                                             Text(
-                                                text = "Rol: ${viewModel.nombreDeRol(u.rolId)} · ${if (u.activo) "Activo" else "Deshabilitado"}",
+                                                text = "Rol: ${viewModel.nombreDeRol(u.rolId)}",
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = if (u.activo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                                color = MaterialTheme.colorScheme.primary
                                             )
                                         }
                                     }

@@ -1,8 +1,6 @@
 package cl.duocuc.miregistro.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,9 +15,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,6 +37,7 @@ import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -43,6 +45,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,16 +78,50 @@ fun InicioUsuarioScreen(
     val formatoClp = NumberFormat.getCurrencyInstance(Locale.forLanguageTag("es-CL"))
 
     var filtro by remember { mutableStateOf("Por pagar") }
+    var busquedaEmpresa by remember { mutableStateOf("") }
     var cuotaConfirmar by remember { mutableStateOf<CuotaDto?>(null) }
+    val empresasExpandidas = remember { mutableStateMapOf<String, Boolean>() }
 
     val porPagar = cuotas.filter { !it.estado.equals("Pagado", ignoreCase = true) }
     val pagadas = cuotas.filter { it.estado.equals("Pagado", ignoreCase = true) }
     val totalDeuda = porPagar.sumOf { it.monto }
 
+    // Determina qué cuota es la siguiente habilitada por cada compromiso
+    val cuotasHabilitadasKeys = remember(cuotas) {
+        cuotas
+            .filter { !it.estado.equals("Pagado", ignoreCase = true) }
+            .groupBy {
+                "${it.empresa.trim().uppercase()}_${it.concepto.trim().uppercase()}_${it.totalCuotas}"
+            }
+            .values
+            .mapNotNull { grupoCompromiso ->
+                val primera = grupoCompromiso.minByOrNull { it.cuotaActual }
+                primera?.let {
+                    "${it.idCuota}_${it.empresa.trim().uppercase()}_${it.concepto.trim().uppercase()}_${it.cuotaActual}"
+                }
+            }
+            .toSet()
+    }
+
     val listaVisible = when (filtro) {
         "Pagadas" -> pagadas
         "Todas" -> porPagar + pagadas
         else -> porPagar
+    }.filter {
+        busquedaEmpresa.isBlank() || it.empresa.contains(busquedaEmpresa.trim(), ignoreCase = true)
+    }
+
+    // Agrupa por empresa normalizada (evita duplicados por espacios o mayúsculas)
+    val cuotasPorEmpresa = remember(listaVisible) {
+        listaVisible
+            .sortedWith(
+                compareBy(
+                    { it.empresa.trim().uppercase() },
+                    { it.concepto.trim().uppercase() },
+                    { it.cuotaActual }
+                )
+            )
+            .groupBy { it.empresa.trim().uppercase().ifBlank { "SIN EMPRESA" } }
     }
 
     ModalNavigationDrawer(
@@ -191,14 +228,14 @@ fun InicioUsuarioScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    Column(modifier = Modifier.padding(16.dp)) {
                         Text(
                             text = "Total por pagar",
                             style = MaterialTheme.typography.labelLarge,
@@ -206,18 +243,36 @@ fun InicioUsuarioScreen(
                         )
                         Text(
                             text = formatoClp.format(totalDeuda),
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
                             text = if (porPagar.isEmpty()) "Estás al día con todos tus compromisos"
-                            else "${porPagar.size} cuota(s) pendiente(s) lista(s) para pagar",
+                            else "${porPagar.size} cuota(s) en ${cuotasPorEmpresa.size} empresa(s) · Toca una empresa para ver cuotas",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
                         )
                     }
                 }
+
+                // Buscador para cuando hay muchas empresas
+                OutlinedTextField(
+                    value = busquedaEmpresa,
+                    onValueChange = { busquedaEmpresa = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    placeholder = { Text("Buscar empresa") },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (busquedaEmpresa.isNotEmpty()) {
+                            IconButton(onClick = { busquedaEmpresa = "" }) {
+                                Icon(Icons.Outlined.Clear, contentDescription = "Limpiar")
+                            }
+                        }
+                    }
+                )
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -237,13 +292,13 @@ fun InicioUsuarioScreen(
                     )
                 }
 
-                if (listaVisible.isEmpty()) {
+                if (cuotasPorEmpresa.isEmpty()) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Text(
-                            text = "No tienes compromisos en esta categoría.",
+                            text = "No se encontraron empresas o compromisos.",
                             modifier = Modifier.padding(20.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -251,67 +306,140 @@ fun InicioUsuarioScreen(
                 } else {
                     LazyColumn(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        items(listaVisible, key = { it.idCuota }) { cuota ->
-                            val yaPagada = cuota.estado.equals("Pagado", ignoreCase = true)
-                            AnimatedVisibility(visible = true, enter = fadeIn() + slideInVertically()) {
+                        cuotasPorEmpresa.forEach { (empresaKey, cuotasEmpresa) ->
+                            // Colapsado por defecto (false) para mantener la pantalla limpia incluso con 100 empresas
+                            val estaExpandida = empresasExpandidas[empresaKey] ?: false
+                            val nombreMostrar = cuotasEmpresa.firstOrNull()?.empresa?.trim().orEmpty().ifBlank { empresaKey }
+                            val montoPendienteEmpresa = cuotasEmpresa
+                                .filter { !it.estado.equals("Pagado", ignoreCase = true) }
+                                .sumOf { it.monto }
+
+                            item(key = "empresa_$empresaKey") {
                                 Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { empresasExpandidas[empresaKey] = !estaExpandida },
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
+                                        Column(modifier = Modifier.weight(1f)) {
                                             Text(
-                                                text = cuota.empresa,
+                                                text = nombreMostrar,
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             Text(
-                                                text = formatoClp.format(cuota.monto),
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (yaPagada) MaterialTheme.colorScheme.secondary
-                                                else MaterialTheme.colorScheme.primary
+                                                text = "${cuotasEmpresa.size} cuota(s) · Pendiente: ${formatoClp.format(montoPendienteEmpresa)}",
+                                                style = MaterialTheme.typography.bodySmall
                                             )
                                         }
-                                        Text(text = cuota.concepto, style = MaterialTheme.typography.bodyMedium)
                                         Text(
-                                            text = "Cuota ${cuota.cuotaActual}/${cuota.totalCuotas} · Vence: ${cuota.vencimiento}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            text = if (estaExpandida) "▲" else "▼",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold
                                         )
-                                        Spacer(modifier = Modifier.height(4.dp))
-                                        if (yaPagada) {
-                                            OutlinedButton(
-                                                onClick = {},
-                                                enabled = false,
-                                                modifier = Modifier.fillMaxWidth()
+                                    }
+                                }
+                            }
+
+                            if (estaExpandida) {
+                                items(
+                                    items = cuotasEmpresa,
+                                    key = { "${it.idCuota}_${it.empresa}_${it.concepto}_${it.cuotaActual}" }
+                                ) { cuota ->
+                                    val yaPagada = cuota.estado.equals("Pagado", ignoreCase = true)
+                                    val claveCuota = "${cuota.idCuota}_${cuota.empresa.trim().uppercase()}_${cuota.concepto.trim().uppercase()}_${cuota.cuotaActual}"
+                                    val esSiguienteHabilitada = claveCuota in cuotasHabilitadasKeys
+
+                                    Card(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 10.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("Cuota pagada")
-                                            }
-                                        } else {
-                                            Button(
-                                                onClick = { cuotaConfirmar = cuota },
-                                                shape = RoundedCornerShape(12.dp),
-                                                modifier = Modifier.fillMaxWidth()
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Payments,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(18.dp)
+                                                Text(
+                                                    text = cuota.concepto,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    modifier = Modifier.weight(1f)
                                                 )
-                                                Spacer(modifier = Modifier.size(8.dp))
-                                                Text("Pagar ahora", fontWeight = FontWeight.Bold)
+                                                Text(
+                                                    text = formatoClp.format(cuota.monto),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (yaPagada) MaterialTheme.colorScheme.secondary
+                                                    else MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            Text(
+                                                text = "Cuota ${cuota.cuotaActual}/${cuota.totalCuotas} · Vence: ${cuota.vencimiento}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            when {
+                                                yaPagada -> {
+                                                    OutlinedButton(
+                                                        onClick = {},
+                                                        enabled = false,
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text("Cuota pagada")
+                                                    }
+                                                }
+                                                esSiguienteHabilitada -> {
+                                                    Button(
+                                                        onClick = { cuotaConfirmar = cuota },
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Outlined.Payments,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.size(8.dp))
+                                                        Text("Pagar ahora", fontWeight = FontWeight.Bold)
+                                                    }
+                                                }
+                                                else -> {
+                                                    OutlinedButton(
+                                                        onClick = {},
+                                                        enabled = false,
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Outlined.Lock,
+                                                            contentDescription = null,
+                                                            modifier = Modifier.size(16.dp)
+                                                        )
+                                                        Spacer(modifier = Modifier.size(6.dp))
+                                                        Text("Bloqueada (paga cuota anterior)")
+                                                    }
+                                                }
                                             }
                                         }
                                     }

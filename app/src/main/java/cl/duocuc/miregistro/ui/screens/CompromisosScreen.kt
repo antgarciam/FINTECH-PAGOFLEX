@@ -122,8 +122,6 @@ fun CompromisosScreen(
                                 Text(text = compromiso.empresa, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
                                 Text(text = compromiso.concepto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                                 Text(text = "Cuota: ${compromiso.cuota}", modifier = Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurface)
-
-                                // 🔥 CORRECCIÓN AQUÍ: Quitamos el .toString()
                                 Text(text = "Monto: ${formatearMonto(compromiso.monto)}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
 
                                 Text(text = "Vencimiento: ${compromiso.vencimiento}", color = MaterialTheme.colorScheme.onSurface)

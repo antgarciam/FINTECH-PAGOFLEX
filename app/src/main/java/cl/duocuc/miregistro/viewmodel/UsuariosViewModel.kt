@@ -96,6 +96,9 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
     private val _cuotasUsuario = MutableStateFlow<List<CuotaDto>>(emptyList())
     val cuotasUsuario = _cuotasUsuario.asStateFlow()
 
+    private val _cuotasPorUsuario = MutableStateFlow<List<Pair<Long, List<CuotaDto>>>>(emptyList())
+    val cuotasPorUsuario = _cuotasPorUsuario.asStateFlow()
+
     private val _ultimoComprobante = MutableStateFlow<ComprobantePago?>(null)
     val ultimoComprobante = _ultimoComprobante.asStateFlow()
 
@@ -262,11 +265,29 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
                 cargarReportes()
             }
             2 -> cargarReportes()
-            4 -> cargarUsuariosSistema()
+            4 -> cargarTodasLasCuotasClientes()
             else -> {
                 cargarCuotasUsuario(usuarioId)
                 cargarNotificaciones(usuarioId)
             }
+        }
+    }
+
+    fun cargarTodasLasCuotasClientes() {
+        viewModelScope.launch {
+            _isLoading.value = true
+            userRepo.listarUsuarios().onSuccess { usuarios ->
+                _usuariosSistema.value = usuarios
+                val listaPares = mutableListOf<Pair<Long, List<CuotaDto>>>()
+                usuarios.forEach { u ->
+                    pagoRepo.listarCuotasUsuario(u.id).onSuccess { cuotas ->
+                        listaPares.add(u.id to cuotas)
+                    }
+                }
+                _cuotasPorUsuario.value = listaPares
+                _cuotasUsuario.value = listaPares.flatMap { it.second }
+            }
+            _isLoading.value = false
         }
     }
 
@@ -556,7 +577,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
             Compromiso(
                 id = i.toLong(),
                 empresa = "Vista previa",
-                concepto = "Cuota $i de $numeroCuotas",
+                concepto = "Cuota $i de$numeroCuotas",
                 cuota = i,
                 monto = montoCuota.toDouble(),
                 vencimiento = formato.format(cal.time),
@@ -606,6 +627,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
                 )
             ).onSuccess {
                 _mensajeExito.value = "Compromiso creado con $numeroCuotas cuotas automáticas para ${cliente.nombre}."
+                cargarTodasLasCuotasClientes()
                 onCreado()
             }.onFailure {
                 _errorGeneral.value = it.message
@@ -614,13 +636,27 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun calcularMetricasCobranza(): MetricasCobranza {
-        val todas = _cuotasUsuario.value
+    fun calcularMetricasCobranza(rutFiltro: String = ""): MetricasCobranza {
+        val todas = if (rutFiltro.isBlank()) {
+            _cuotasPorUsuario.value.flatMap { it.second }
+        } else {
+            val rutLimpio = rutFiltro.replace(".", "").replace("-", "").trim().uppercase()
+            val idsCoincidentes = _usuariosSistema.value
+                .filter { it.rut.replace(".", "").replace("-", "").trim().uppercase().contains(rutLimpio) }
+                .map { it.id }
+                .toSet()
+            _cuotasPorUsuario.value
+                .filter { it.first in idsCoincidentes }
+                .flatMap { it.second }
+        }
+
         val pagados = todas.count { it.estado.equals("Pagado", ignoreCase = true) }
         val vencidos = todas.count { it.estado.equals("Vencido", ignoreCase = true) }
-        val pendientes = todas.count { it.estado.equals("Pendiente", ignoreCase = true) }
+        val pendientes = todas.count {
+            !it.estado.equals("Pagado", ignoreCase = true) && !it.estado.equals("Vencido", ignoreCase = true)
+        }
         val recaudado = todas.filter { it.estado.equals("Pagado", ignoreCase = true) }.sumOf { it.monto }
-        val tasa = if (todas.isEmpty()) 100 else (pagados * 100) / todas.size
+        val tasa = if (todas.isEmpty()) 0 else (pagados * 100) / todas.size
         return MetricasCobranza(
             empresa = "PagoFlex",
             tasaCobranza = "$tasa%",
@@ -756,6 +792,7 @@ class UsuariosViewModel(application: Application) : AndroidViewModel(application
         sesion.borrar()
         _usuarioActual.value = null
         _cuotasUsuario.value = emptyList()
+        _cuotasPorUsuario.value = emptyList()
         _historialPagos.value = emptyList()
         _loginExitoso.value = false
         _registroExitoso.value = false
